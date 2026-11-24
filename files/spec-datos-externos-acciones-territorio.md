@@ -1,16 +1,19 @@
 # Spec: Acciones en Territorio — sincronización desde el tablero provincial (Vercel)
 
-**Estado**: draft
-**Versión**: 0.1.0
+**Estado**: approved
+**Versión**: 1.0.0
 **Responsable de spec**: Pedro Bonafe
 **Última actualización**: 2026-11-24
 **Servicio**: `svc-datos-externos` (módulo nuevo `acciones_territorio`)
 **Toca además**: `svc-vivienda` (una opción del resolvedor de localidades, §4.4), `svc-gasifera` (un
 endpoint IAM de solo lectura, §5.1), frontend (`tablero-gobierno`, `resumen-territorial`), gateway.
-**Decisión de arquitectura**: ADR-037 (propuesto, `arquitectura.md`)
+**Decisión de arquitectura**: ADR-037 (aceptado, `arquitectura.md`)
 
 ## Changelog
 
+- **1.0.0** (2026-11-24): aprobada por el usuario sin cambios, con autorización para implementar.
+  Las siete reglas de eje marcadas `propuesta` (§6.2) se aceptan como están (`validada = true`,
+  `fundamento` sigue diciendo `propuesta` para que el área pueda revisarlas).
 - **0.1.0** (2026-11-24): primera versión. Relevamiento de solo lectura del sitio con un usuario
   de rol `consulta` y cruce fila por fila contra las tablas de producción (`db_datos_externos`,
   `db_gasifera`, lectura autorizada por el usuario). Decisiones del usuario ya incorporadas:
