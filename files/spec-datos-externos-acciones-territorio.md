@@ -1,16 +1,34 @@
 # Spec: Acciones en Territorio — sincronización desde el tablero provincial (Vercel)
 
 **Estado**: approved
-**Versión**: 1.0.0
+**Versión**: 1.0.1
 **Responsable de spec**: Pedro Bonafe
 **Última actualización**: 2026-11-24
 **Servicio**: `svc-datos-externos` (módulo nuevo `acciones_territorio`)
 **Toca además**: `svc-vivienda` (una opción del resolvedor de localidades, §4.4), `svc-gasifera` (un
 endpoint IAM de solo lectura, §5.1), frontend (`tablero-gobierno`, `resumen-territorial`), gateway.
 **Decisión de arquitectura**: ADR-037 (aceptado, `arquitectura.md`)
+**Estado de implementación**: código listo y probado (1.0.1); falta el deploy (§13) y la verificación visual.
 
 ## Changelog
 
+- **1.0.1** (2026-11-24): correcciones técnicas al implementar (no cambian ninguna decisión del
+  usuario). (1) `ext_gob_anuncio` se reemplaza completa en cada corrida de su planilla, así que
+  eje/alcance/ámbito **no** van como columnas ahí (§3.5): todos los anuncios del sitio quedan en
+  `ext_at_anuncio` y los de Gobierno con `relacion = ya_lo_tenemos` vinculados por `ascasu`. (2)
+  Por la misma razón el vínculo guarda una **clave natural** (`vinculo_clave`: `id_obra|indec`,
+  `id_focom|ocurrencia`, `indec|fecha|monto`, id de Gasífera, `ascasu`), no el `id` de la otra
+  tabla, y se recalcula para **todas** las filas en cada corrida (§3.1, §5.1). (3) El filtro
+  territorial sigue la convención del Tablero: `codigo_indec` (puente `ext_gob_localidades`) y
+  `departamento` normalizado (`RIO CUARTO`); una sola ruta `.../acciones-territorio/{seccion}`
+  (§7). (4) Operación: Cloud Run de svc-datos-externos hoy corta a 300 s → `--timeout=1800`; pico
+  de memoria medido 306 MiB → se recomienda 1 GiB (§4.1). (5) La federación de conteos al snapshot
+  de `resumen_territorial` (§7, último párrafo) queda para una etapa siguiente: la Ficha de
+  Localidad lee directo del endpoint del Tablero. Implementado: backend `956203d`/`2d6b360`/
+  `1913970`/`767429e` (rama `acciones-territorio` de panel.backend), gateway `ddbc001` (panel.infra),
+  frontend `7ae7b67` (panel.front). Verificado contra Postgres 15 descartable con las 22.313 filas
+  reales: primera corrida 22.313 altas; segunda sin altas, bajas ni cambios; un estado cambiado =
+  1 actualización + 1 historial; 100 % de las acciones con eje.
 - **1.0.0** (2026-11-24): aprobada por el usuario sin cambios, con autorización para implementar.
   Las siete reglas de eje marcadas `propuesta` (§6.2) se aceptan como están (`validada = true`,
   `fundamento` sigue diciendo `propuesta` para que el área pueda revisarlas).
@@ -219,7 +237,7 @@ Prefijo `ext_at_*`. Universal: `created_at`, `updated_at`, `deleted_at` (soft de
 `id`, `accion_id` FK, `estado_anterior`, `estado_nuevo`, `avance_anterior`, `avance_nuevo`,
 `detectado_en` (corrida). Se escribe solo cuando cambia `estado` o `avance`.
 
-### 3.3 `ext_at_anuncio` (solo anuncios que **no** están en `ext_gob_anuncio`)
+### 3.3 `ext_at_anuncio` (todos los anuncios del sitio; los de Gobierno, `ya_lo_tenemos` — ver 1.0.1)
 
 `id` PK, `id_origen` int **único** (el `id` del sitio), `fecha` date, `anio`, `ambito`, `alcance`,
 `eje`, `ministerio`, `anuncio` text, `detalle` text, `estado`, `estado_desagregado`,
@@ -232,7 +250,7 @@ Prefijo `ext_at_*`. Universal: `created_at`, `updated_at`, `deleted_at` (soft de
 varias localidades. Vale tanto para los anuncios de `ext_at_anuncio` como para los de Gobierno
 (`ext_gob_anuncio.ascasu`).
 
-### 3.5 Columnas nuevas en `ext_gob_anuncio`
+### 3.5 ~~Columnas nuevas en `ext_gob_anuncio`~~ (descartado en 1.0.1: esa tabla se reemplaza en cada corrida)
 
 `eje`, `alcance`, `ambito`, `estado_agrupado`, todas null. Las completa esta sincronización por
 `ascasu` = `id`; la sincronización de la planilla "Gobierno" no las toca. No se crea ningún
