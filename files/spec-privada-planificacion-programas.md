@@ -1,7 +1,7 @@
 # Spec: Planificación de programas por localidad (Privada)
 
 **Estado**: implemented
-**Versión**: 1.6.0
+**Versión**: 1.7.0 (implementado) · §14 propuesta 1.8.0 en revisión
 **Servicios**: `svc-privada` (dueño de los datos y de los endpoints), frontend
 (`resumen-territorial`). Lectura IAM-only de `svc-vivienda`, `svc-gasifera`,
 `svc-gralgob` y `svc-datos-externos` (§6).
@@ -322,6 +322,13 @@ Validaciones: `prioridad_id`/`estado_id` deben pertenecer al programa → si no,
   Si hay más de un departamento, se agrupan con una fila de título por departamento.
   Horizontal A4, se genera en el navegador (`planificacionPdf.ts`, jsPDF + autotable);
   no necesita backend.
+  **1.7.0 (2026-11-30)**: antes de generar se abre un diálogo (`ImpresionModal.tsx`) para
+  elegir qué columnas van (la localidad siempre; la casilla de control también se puede
+  sacar), en qué orden y con qué ancho (automático, angosta, media, ancha, muy ancha),
+  el tamaño de letra (5–10 pt) y la hoja (A4 horizontal o vertical). Una barra estima
+  cuánto del ancho de la hoja ocupa la tabla; si los anchos fijos no entran, se achican en
+  proporción. La elección se recuerda por programa en el navegador (localStorage), no es
+  un dato compartido.
 - **Resumen Territorial**: se saca la "Tabla general" vieja y sus filtros. Los
   botones que vivían ahí ("Ficha de municipio PDF/Excel" y "Exportar Excel"
   del resumen) se mueven junto al selector "Ir a", para que los demás roles
@@ -432,8 +439,73 @@ ADR-012 hasta su propio spec).
     localidad modificado para distinguirlas. Por eso "¿Está en el panel?" cuenta
     **todas** las filas por `id_geo` y muestra la cantidad (§5.1).
 
+## 14. Columnas vinculadas al panel del programa — PROPUESTA (1.8.0, en revisión)
+
+Pedido del usuario (2026-11-30): que en un programa con `fuente` se puedan agregar
+columnas que traigan un dato del tablero de ese programa (por ejemplo, en Córdoba
+Hogar: expediente, monto, fecha de anuncio, estado jurídico…), eligiéndolas desde la
+configuración, sin programar cada una como se hizo con "Viviendas" (1.6.0).
+
+### 14.1 Modelo
+- Tipo de columna nuevo **`vinculada`** en `priv_plan_columnas`, con un campo nuevo
+  `campo_fuente` (texto, nulo salvo en las vinculadas). Migración nueva de `svc-privada`;
+  `svc-vivienda` no cambia su esquema.
+- Es **de solo lectura**: el valor no se guarda en `priv_plan_localidad.valores`, se
+  calcula en cada lectura desde las líneas del panel (igual que «¿Convenio?»). No tiene
+  historial propio en esta pantalla (el historial está en el panel de origen).
+- Solo se puede crear en programas con `fuente`. Si el programa cambia de `fuente`, las
+  vinculadas quedan en "sin dato" hasta que alguien las reemplace.
+
+### 14.2 Qué campos se pueden traer (lista cerrada)
+No se exponen todas las columnas de la base: cada fuente publica un **catálogo
+explícito** de campos con nombre, tipo y cómo se agregan. Propuesta inicial:
+
+| Fuente | Campos |
+|---|---|
+| Córdoba Hogar | Expediente · Fecha de anuncio · Monto · Cantidad de viviendas · OK gobernador · Convenio firmado / fecha de firma · Estado general · Estado jurídico · Estado financiero · Estado técnico (del Checklist) · Doc. expediente\* · Observaciones\* |
+| Cordón Cuneta | Expediente · Monto · Metros de cordón cuneta · m² de adoquinado · OK gobernador · Estado general / jurídico / financiero / técnico · Doc. expediente\* · Observaciones\* |
+| Mi Lugar | Tipo (exp/muni/prov) · Proyecto · Expediente · Responsable · Superficie (ha) · Lotes · Monto · Valor fiscal · Costo total de infraestructura · OK gobernador · Estados · Observaciones\* |
+| Gasífera / ATP | Lo que ya traen sus rollups: monto solicitado y obras en curso (Gasífera); monto anunciado y entregado (ATP) |
+
+\* Texto libre del área de Vivienda: ver §14.6, pregunta 1.
+
+- `svc-vivienda`: `GET /internal/planificacion/campos?programa=` devuelve el catálogo, y
+  `GET /internal/planificacion/lineas` agrega a cada línea los campos del catálogo
+  (mismo endpoint IAM-only, sin gateway nuevo). Los estados van con su etiqueta y color.
+- `svc-privada` sirve el catálogo a la pantalla de configuración (endpoint nuevo bajo
+  `/api/v1/privada/planificacion/programas/{id}/campos-fuente` → **requiere config nueva
+  del gateway**).
+
+### 14.3 Varias filas del panel en una localidad
+Números y montos se **suman**; fechas, la **más reciente**; sí/no, **Sí si alguna lo
+es**; textos y estados, **todos, separados por " · "** (los estados con su color, como
+hoy en «¿Está en el panel?»). Sin filas en el panel → "—".
+
+### 14.4 Pantalla
+- Configuración → pestaña Columnas → "Nueva columna" → tipo **"Dato del panel"** → lista
+  con los campos del catálogo de la fuente del programa. El nombre de la columna se
+  propone igual al del campo y se puede cambiar. Orden, visible y borrar funcionan como
+  en las demás columnas.
+- En la planilla se ven como las calculadas (sin editar, con una marca "del panel"), y
+  salen en filtros de texto, Excel e Imprimir.
+- Permisos: crear/editar/borrar columnas, igual que hoy (Supervisor/Admin de Privada).
+
+### 14.5 Lo que ya existe
+«¿Está en el panel?», «¿Convenio?» y «Viviendas» siguen como están. Ver pregunta 2.
+
+### 14.6 Preguntas para aprobar
+1. **Texto libre del panel** (Observaciones, Doc. expediente): son notas internas del
+   área de Vivienda. Si se habilitan, las ven Privada y Autoridad en esta pantalla. ¿Se
+   incluyen, o el catálogo queda solo con datos estructurados?
+2. **«Viviendas» y «¿Convenio?»**: ¿pasan a ser columnas vinculadas creadas por defecto en
+   CH (así se pueden ocultar y reordenar), o quedan fijas como hoy?
+3. ¿Agregar algún campo que no esté en la tabla de §14.2?
+
 ## Changelog
 
+- **1.7.0 (2026-11-30)** — Imprimir con selección de columnas, orden, ancho, letra y
+  orientación (§8); solo frontend. **§14 (columnas vinculadas al panel) queda como
+  propuesta 1.8.0, pendiente de aprobación**: no se implementó nada de esa sección.
 - **1.6.0 (2026-11-30)** — **Viviendas del panel en Córdoba Hogar** (§5.1), a pedido del
   usuario: la cantidad sale de `cantidad_casas` de svc-vivienda, por el endpoint IAM que ya
   usaba esta pantalla (se le suma el campo `cantidad_viviendas`). No se usa el snapshot del
