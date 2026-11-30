@@ -1,17 +1,32 @@
 # Spec: Acciones en Territorio — sincronización desde el tablero provincial (Vercel)
 
 **Estado**: approved
-**Versión**: 1.0.1
+**Versión**: 1.0.2
 **Responsable de spec**: Pedro Bonafe
-**Última actualización**: 2026-11-24
+**Última actualización**: 2026-11-30
 **Servicio**: `svc-datos-externos` (módulo nuevo `acciones_territorio`)
 **Toca además**: `svc-vivienda` (una opción del resolvedor de localidades, §4.4), `svc-gasifera` (un
 endpoint IAM de solo lectura, §5.1), frontend (`tablero-gobierno`, `resumen-territorial`), gateway.
 **Decisión de arquitectura**: ADR-037 (aceptado, `arquitectura.md`)
-**Estado de implementación**: código listo y probado (1.0.1); falta el deploy (§13) y la verificación visual.
+**Estado de implementación**: desplegado el 2026-11-30 (1.0.2) con la sincronización **apagada** hasta tener el usuario técnico del sitio (§11.1); falta la primera corrida en producción y la verificación visual.
 
 ## Changelog
 
+- **1.0.2** (2026-11-30): deploy. (1) La migración pasa de `0012` a **`0014`** (`down_revision 0013`):
+  Fondo Federal salió el 2026-11-26 como `0013` encadenada a `0011`. Aplicadas en prod antes del
+  push: svc-vivienda `0048` (de los 22 alias entraron 5; los otros 17 ya existían de otras fuentes
+  apuntando a la misma localidad, verificado uno por uno) y svc-datos-externos `0014` (25 reglas de
+  eje, tablas vacías). (2) `cloudbuild.yaml`: la memoria pasa a `${_MEMORY}` (512Mi por defecto);
+  el trigger `deploy-svc-datos-externos` pasa `_MEMORY=1Gi`. Cloud Run de svc-datos-externos con
+  `--timeout=1800`. (3) `svc-datos-externos@` con `run.invoker` sobre svc-gasifera. (4) Gateway
+  `ministerio-config-v20261130`. (5) Cloud Scheduler: `sync-acciones-territorio` (03:30
+  Córdoba, deadline 1800 s, sin reintentos) **habilitado** aunque la sync esté apagada (responde
+  503 sin tocar datos), porque `:run` sobre un job pausado falla con `FAILED_PRECONDITION` y el
+  botón "Actualizar datos" lo marcaría como fallido; `sync-acciones-territorio-localidad`
+  (domingos 04:00) **pausado** hasta prender la sync. (6) Secretos `acciones-territorio-usuario`/
+  `-password` y `_EXTRA_SECRETS` del trigger: pendientes del usuario técnico; no se agregan antes
+  porque `--set-secrets` con un secreto inexistente rompe el deploy. Backend `8f25174`, gateway
+  `ddbc001` (panel.infra main).
 - **1.0.1** (2026-11-24): correcciones técnicas al implementar (no cambian ninguna decisión del
   usuario). (1) `ext_gob_anuncio` se reemplaza completa en cada corrida de su planilla, así que
   eje/alcance/ámbito **no** van como columnas ahí (§3.5): todos los anuncios del sitio quedan en
@@ -193,7 +208,7 @@ el `id` del sitio es nuestro `ascasu`, 1.324 de 1.324. El estado no difiere de v
 ≈ 13 tienen un estado distinto. El sitio aporta tres campos que no tenemos: `eje`, `alcance`,
 `ambito`. Los otros **1.342** anuncios (otros ministerios) son nuevos.
 
-## 3. Modelo de datos (`db_datos_externos`, migración `0012`)
+## 3. Modelo de datos (`db_datos_externos`, migración `0014`)
 
 Prefijo `ext_at_*`. Universal: `created_at`, `updated_at`, `deleted_at` (soft delete).
 
@@ -543,7 +558,7 @@ el Excel; en el PDF, recortados a 300 caracteres).
 | 1 | Aprobación de esta spec y de ADR-037; validación de las reglas de eje `propuesta` | usuario |
 | 2 | svc-vivienda: parámetro `registrar_pendientes` del resolvedor + migración de alias | 1 |
 | 3 | svc-gasifera: `GET /internal/gasifera/acciones-territorio` + `run.invoker` | 1 |
-| 4 | svc-datos-externos: migración `0012`, cliente HTTP, normalización, clave/ocurrencia, vínculo, ejes, sync interno, tests; corrida contra Postgres descartable | 2, 3 |
+| 4 | svc-datos-externos: migración `0014`, cliente HTTP, normalización, clave/ocurrencia, vínculo, ejes, sync interno, tests; corrida contra Postgres descartable | 2, 3 |
 | 5 | Infra: secreto, Cloud Scheduler diario y semanal, botón "Actualizar datos" | 4 y usuario técnico (§11.1) |
 | 6 | Endpoints de §7 + gateway nuevo + rollup al Resumen Territorial | 4 |
 | 7 | Frontend: Ficha de Localidad, Tablero de Gobierno, exportaciones | 6 |
