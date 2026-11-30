@@ -1,7 +1,7 @@
 # Spec: Planificación de programas por localidad (Privada)
 
 **Estado**: implemented
-**Versión**: 1.5.0
+**Versión**: 1.6.0
 **Servicios**: `svc-privada` (dueño de los datos y de los endpoints), frontend
 (`resumen-territorial`). Lectura IAM-only de `svc-vivienda`, `svc-gasifera`,
 `svc-gralgob` y `svc-datos-externos` (§6).
@@ -10,7 +10,7 @@
 espejo del padrón), `spec-resumen-territorial.md`, `spec-ch-convenio-firmado.md`,
 ADR-012, ADR-016/021/022/025
 **Responsable de spec**: Pedro Bonafe
-**Última actualización**: 2026-11-24
+**Última actualización**: 2026-11-30
 
 ---
 
@@ -212,8 +212,9 @@ tabla es para leer en pantalla.
 | Intendente/a (1.4.0) | "Mujer" / "Varón" de `priv_localidades_info.intendente_sexo` (`spec-padron-politico-gobierno-privada.md` §2.4). Con "*" y tooltip cuando se dedujo del nombre (interinos o reemplazos) en vez de salir del dato oficial de las municipales 2023 |
 | ¿Convenio de Vivienda? | Sí/No: hay **fecha de firma de convenio** en el panel de la `fuente`. CH: `convenio_firmado`/`fecha_firma_convenio` (spec-ch-convenio-firmado). **CC y ML: la columna se muestra vacía ("—") hasta que el área defina qué dato cuenta como firma** (§12.3). No se usa `ok_gob` como sustituto. El tooltip muestra la fecha |
 | ¿Está en el panel? | Sí/No: existe una fila no borrada en el panel de la `fuente` con ese `id_geo`. Si es Sí, también muestra el estado general con su color y la cantidad de filas si hay más de una. Las filas de la fuente sin `id_geo` se cuentan en un aviso y no se pierden en silencio |
+| Viviendas (solo Córdoba Hogar) | `cantidad_casas` del panel de CH en `svc-vivienda`, que llega por el mismo `GET /internal/planificacion/lineas` (campo `cantidad_viviendas`; null en CC y ML). Si la localidad tiene más de una fila en el panel, se suman. Sin filas o sin dato cargado → "—", nunca 0. Reemplaza la columna manual "Cantidad de viviendas" que creaba la carga inicial (estaba vacía en las 426 filas). Suma también un KPI "Viviendas en el panel", y sale en el Excel y el PDF (1.6.0) |
 
-Las dos últimas solo aparecen si el programa tiene `fuente`. Si no tiene, se
+«¿Convenio?» y «¿Está en el panel?» solo aparecen si el programa tiene `fuente`. Si no tiene, se
 ocultan.
 
 ### 5.2 Fijas editables
@@ -433,6 +434,13 @@ ADR-012 hasta su propio spec).
 
 ## Changelog
 
+- **1.6.0 (2026-11-30)** — **Viviendas del panel en Córdoba Hogar** (§5.1), a pedido del
+  usuario: la cantidad sale de `cantidad_casas` de svc-vivienda, por el endpoint IAM que ya
+  usaba esta pantalla (se le suma el campo `cantidad_viviendas`). No se usa el snapshot del
+  Resumen Territorial porque no trae ese dato y filtra por secretaría (§6). La columna manual
+  "Cantidad de viviendas" del programa CH (vacía) se da de baja; `cargar.py` ya no la crea.
+  Además (frontend, sin cambio de spec): filtro de prioridad en la barra de filtros (§5.5) y
+  botón Imprimir (1.3.0).
 - **1.5.0 (2026-11-24)** — **Autoridad en solo lectura**, todos los programas, a pedido del
   usuario (revierte la exclusión de §3 de 1.0.0). No requiere la secretaría `privada`.
 
