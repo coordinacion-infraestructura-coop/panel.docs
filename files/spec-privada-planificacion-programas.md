@@ -1,7 +1,7 @@
 # Spec: Planificación de programas por localidad (Privada)
 
 **Estado**: implemented
-**Versión**: 1.7.0 (implementado) · §14 propuesta 1.8.0 en revisión
+**Versión**: 1.8.0
 **Servicios**: `svc-privada` (dueño de los datos y de los endpoints), frontend
 (`resumen-territorial`). Lectura IAM-only de `svc-vivienda`, `svc-gasifera`,
 `svc-gralgob` y `svc-datos-externos` (§6).
@@ -439,7 +439,7 @@ ADR-012 hasta su propio spec).
     localidad modificado para distinguirlas. Por eso "¿Está en el panel?" cuenta
     **todas** las filas por `id_geo` y muestra la cantidad (§5.1).
 
-## 14. Columnas vinculadas al panel del programa — PROPUESTA (1.8.0, en revisión)
+## 14. Columnas vinculadas al panel del programa (1.8.0, implementado 2026-11-30)
 
 Pedido del usuario (2026-11-30): que en un programa con `fuente` se puedan agregar
 columnas que traigan un dato del tablero de ese programa (por ejemplo, en Córdoba
@@ -469,12 +469,20 @@ explícito** de campos con nombre, tipo y cómo se agregan. Propuesta inicial:
 
 \* Texto libre del área de Vivienda: ver §14.6, pregunta 1.
 
-- `svc-vivienda`: `GET /internal/planificacion/campos?programa=` devuelve el catálogo, y
-  `GET /internal/planificacion/lineas` agrega a cada línea los campos del catálogo
-  (mismo endpoint IAM-only, sin gateway nuevo). Los estados van con su etiqueta y color.
+- `svc-vivienda`: `GET /internal/planificacion/lineas` devuelve el catálogo (`catalogo`) y
+  agrega a cada línea sus valores (`campos`), solo los del catálogo (mismo endpoint IAM-only,
+  sin endpoint interno nuevo: el catálogo viaja con las líneas y entra en la misma caché de 5
+  minutos de svc-privada). Los estados van con su etiqueta y color; el técnico, del
+  "Estado del expediente" del Checklist (sin color).
 - `svc-privada` sirve el catálogo a la pantalla de configuración (endpoint nuevo bajo
-  `/api/v1/privada/planificacion/programas/{id}/campos-fuente` → **requiere config nueva
-  del gateway**).
+  `/api/v1/privada/planificacion/programas/{id}/campos-fuente`, gateway
+  `ministerio-config-v20261130b`).
+- Migración `0009` de svc-privada: `priv_plan_columnas.campo_fuente` y, en los programas con
+  fuente `cordoba_hogar`, las vinculadas «Viviendas» (`cantidad_viviendas`) y «¿Convenio?»
+  (`convenio`). Errores: `CAMPO_FUENTE_REQUERIDO`, `CAMPO_FUENTE_DESCONOCIDO`,
+  `PROGRAMA_SIN_FUENTE` (422), `TIPO_VINCULADA_FIJO` (409, no se convierte en editable ni al
+  revés), `COLUMNA_SOLO_LECTURA` (422 al intentar escribir su valor), `FUENTE_NO_DISPONIBLE`
+  (503 al pedir el catálogo con el panel caído).
 
 ### 14.3 Varias filas del panel en una localidad
 Números y montos se **suman**; fechas, la **más reciente**; sí/no, **Sí si alguna lo
@@ -490,19 +498,26 @@ hoy en «¿Está en el panel?»). Sin filas en el panel → "—".
   salen en filtros de texto, Excel e Imprimir.
 - Permisos: crear/editar/borrar columnas, igual que hoy (Supervisor/Admin de Privada).
 
-### 14.5 Lo que ya existe
-«¿Está en el panel?», «¿Convenio?» y «Viviendas» siguen como están. Ver pregunta 2.
+### 14.5 Lo que ya existía
+«¿Está en el panel?» sigue fijo. **«¿Convenio?» y «Viviendas» dejaron de ser columnas fijas**:
+en CH son columnas vinculadas creadas por defecto (se ocultan, renombran y reordenan desde
+Configuración). En CC y ML la columna fija «¿Convenio?» desaparece (siempre mostraba "—",
+§12.3). Los KPIs «Con convenio firmado» y «Viviendas en el panel» de CH se mantienen.
 
-### 14.6 Preguntas para aprobar
-1. **Texto libre del panel** (Observaciones, Doc. expediente): son notas internas del
-   área de Vivienda. Si se habilitan, las ven Privada y Autoridad en esta pantalla. ¿Se
-   incluyen, o el catálogo queda solo con datos estructurados?
-2. **«Viviendas» y «¿Convenio?»**: ¿pasan a ser columnas vinculadas creadas por defecto en
-   CH (así se pueden ocultar y reordenar), o quedan fijas como hoy?
-3. ¿Agregar algún campo que no esté en la tabla de §14.2?
+### 14.6 Decisiones del usuario (2026-11-30, aprobado)
+1. **Texto libre del panel incluido** (Observaciones, Doc. expediente): el usuario aceptó que
+   esas notas internas de Vivienda las vean Privada y Autoridad en esta pantalla.
+2. **«Viviendas» y «¿Convenio?» pasan a vinculadas** creadas por defecto en CH.
+3. Campos: la tabla de §14.2 tal cual. Sumar otro campo = agregarlo al catálogo de la
+   fuente (`svc-vivienda/app/internal/planificacion_lineas.py` o `CATALOGOS_PROPIOS` de
+   svc-privada) con este spec.
 
 ## Changelog
 
+- **1.8.0 (2026-11-30)** — **Columnas vinculadas al panel del programa (§14), aprobado e
+  implementado**: tipo `vinculada` + `campo_fuente` (svc-privada 0009), catálogo cerrado por
+  fuente, agregación por localidad, solo lectura; «Viviendas» y «¿Convenio?» de CH pasan a
+  vinculadas. panel.backend `786d2ef`, gateway `ministerio-config-v20261130b`.
 - **1.7.0 (2026-11-30)** — Imprimir con selección de columnas, orden, ancho, letra y
   orientación (§8); solo frontend. **§14 (columnas vinculadas al panel) queda como
   propuesta 1.8.0, pendiente de aprobación**: no se implementó nada de esa sección.
