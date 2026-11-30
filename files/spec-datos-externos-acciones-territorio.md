@@ -1,17 +1,27 @@
 # Spec: Acciones en Territorio — sincronización desde el tablero provincial (Vercel)
 
 **Estado**: approved
-**Versión**: 1.0.2
+**Versión**: 1.0.3
 **Responsable de spec**: Pedro Bonafe
 **Última actualización**: 2026-11-30
 **Servicio**: `svc-datos-externos` (módulo nuevo `acciones_territorio`)
 **Toca además**: `svc-vivienda` (una opción del resolvedor de localidades, §4.4), `svc-gasifera` (un
 endpoint IAM de solo lectura, §5.1), frontend (`tablero-gobierno`, `resumen-territorial`), gateway.
 **Decisión de arquitectura**: ADR-037 (aceptado, `arquitectura.md`)
-**Estado de implementación**: desplegado el 2026-11-30 (1.0.2) con la sincronización **apagada** hasta tener el usuario técnico del sitio (§11.1); falta la primera corrida en producción y la verificación visual.
+**Estado de implementación**: desplegado y **sincronizando** desde el 2026-11-30 (1.0.3), provisoriamente con el usuario personal `apastore` hasta que exista el usuario técnico (§11.1); falta la verificación visual.
 
 ## Changelog
 
+- **1.0.3** (2026-11-30): sincronización prendida a pedido del usuario con las credenciales
+  personales de `apastore` (las que se usaron para el relevamiento), **provisorias** hasta que el
+  equipo del sitio cree el usuario técnico: secretos `acciones-territorio-usuario`/`-password`
+  (solo `svc-datos-externos@` como accessor), `_EXTRA_SECRETS` y `_ACCIONES_TERRITORIO_SYNC_ENABLED=true`
+  en el trigger, revisión `svc-datos-externos-00030`. Cambiar de usuario = nueva versión de los dos
+  secretos (toma `latest` en el próximo deploy o revisión). Primera corrida diaria en prod: 16 min,
+  566 pedidos, 0 reintentos por 429, estado `ok`; 22.313 acciones (= total del sitio) con
+  relaciones nuevo 17.604 / complementa 2.672 / ya_lo_tenemos 1.853 / revisar 184, 1.703 sin
+  localidad vinculada, 0 sin eje; 2.673 anuncios (1.347 nuevos, 1.326 ya los tenemos). Job semanal
+  despausado y corrido una vez a mano. Acceso confirmado por el usuario: solo Admin y Autoridad.
 - **1.0.2** (2026-11-30): deploy. (1) La migración pasa de `0012` a **`0014`** (`down_revision 0013`):
   Fondo Federal salió el 2026-11-26 como `0013` encadenada a `0011`. Aplicadas en prod antes del
   push: svc-vivienda `0048` (de los 22 alias entraron 5; los otros 17 ya existían de otras fuentes
