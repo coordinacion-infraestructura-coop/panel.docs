@@ -1,12 +1,38 @@
 # Spec: Checklist Técnico DGV — panel editable por localidad y programa
 
 **Estado**: implemented
-**Versión**: 1.7.0
+**Versión**: 1.8.0
 **Servicio**: `svc-vivienda` (módulo nuevo `checklist_tecnico`, sin servicio nuevo)
 **Responsable de spec**: Pedro Bonafe (revisado sección por sección con el usuario, 2026-08-26)
-**Última actualización**: 2026-10-16
+**Última actualización**: 2026-12-14
 
 ### Changelog
+- **1.8.0 (2026-12-14, aprobado por el usuario)** — Pedidos del área técnica
+  (`docs/context/areas/secretaria_Vivienda/Observaciones y pedidos para la App GestorCoop 20261210.pdf`,
+  fechado 4/12/2026). Esta versión incluye solo los dos pedidos de bajo impacto que no necesitan
+  confirmación del área. Son solo de frontend: sin migración, sin cambios de backend ni de gateway.
+  1. **Referencia visual por programa** para no cargar datos en el programa equivocado. Se usan los
+     mismos colores que ya tenía el Tablero analítico: Cordón Cuneta **naranja** `#d17612`
+     (gov-orange), Córdoba Hogar **celeste** `#398ebd` (gov-blue), Mi Lugar **verde** `#16a34a`. Una
+     sola definición en `frontend/src/modules/vivienda/programaVisual.tsx`.
+     - Checklist Técnico: la pestaña del programa activo toma su color, y el editor del expediente
+       queda enmarcado en ese color con la franja "Programa X — cargando en <localidad>".
+     - Paneles CC / CH / ML: encabezado de la página con borde y fondo del color del programa, y una
+       franja de 6 px de ese color en el encabezado de todas sus ventanas (editar, agregar, estados,
+       parámetros, detalle).
+  2. **Subfiltros de "En ejecución"** en el filtro "Obra" de los 3 paneles y del Tablero analítico
+     (§6-bis): *al 0%* (menos de 40%), *al 40%*, *al 70%*, *al 100%*. El tramo sale del **avance
+     vigente** (la última medición, §5.6) y no del máximo histórico. "En ejecución (todas)" sigue
+     disponible. Los listados ya se podían ordenar por avance, así que no se cambió el orden.
+  - **Pendientes de confirmación del área** (no incluidos en esta versión):
+    (a) Córdoba Hogar 50/25/20/5 en vez de 50/25/25/0 (§5.5): falta saber si aplica a los convenios
+        ya firmados. En producción (consulta del 2026-12-14) ningún expediente de CH tiene pagados
+        los hitos de 40, 70 o 100%; solo 7 tienen el anticipo pagado.
+    (b) Restringir las mediciones a 40/70/100 (revierte la decisión 1 de la v1.6.0): de 27
+        mediciones cargadas (todas de CC), 17 son de **0%**, que es el registro de "obra iniciada
+        sin avance". Hay que confirmar si el 0% queda como opción.
+    (c) Módulo de constataciones (habilitar/deshabilitar con plazo y calendario conjunto CC+CH):
+        va a un spec propio, todavía sin escribir.
 - **1.7.0 (2026-10-16, aprobado por el usuario)** — Pedidos del área técnica sobre el panel (§6-ter):
   - **Desplegado 2026-10-16:** migración `0041` (Cloud Shell), backend `26af072` (rev
     `svc-vivienda-00203-g68`), frontend `7870625`, gateway `ministerio-config-v20261016`.
@@ -497,6 +523,8 @@ replica en los hermanos — ver CLAUDE.md "Frontend structure"):
   situación de cada hito; tooltip con monto, fecha de medición y fecha de pago. Se muestra
   sólo si la obra está iniciada (hay alguna medición o algún hito con fecha); si no, "—".
 - **Filtro** cliente "Obra": Todas / Sin medición / En ejecución / Terminada (regla de §5.6).
+  **v1.8.0:** "En ejecución" se abre en tramos por avance vigente: *al 0%* (< 40), *al 40%*
+  (40–69), *al 70%* (70–99), *al 100%* (100, sin fecha de fin). Mismo filtro en el Tablero analítico.
 - **Excel** (`↓ Exportar`): columnas `Avance obra %`, `Fecha última medición`, `Fecha fin de obra`
   y, por hito, `Anticipo — monto`, `Anticipo — fecha pago`, `40% — monto`, `40% — fecha medición`,
   `40% — fecha pago` (ídem 70% y 100%) — 14 columnas en total, fechas como fecha de Excel.
