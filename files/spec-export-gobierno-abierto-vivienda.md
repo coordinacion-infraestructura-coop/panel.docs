@@ -1,14 +1,20 @@
 # Spec: Exportación de pagos de Vivienda (CC/CH/ML) a la planilla de Gobierno Abierto
 
 **Estado**: approved
-**Versión**: 1.1.1
+**Versión**: 1.1.2
 **Responsable de spec**: Pedro Bonafe
-**Última actualización**: 2026-11-20
+**Última actualización**: 2026-12-14
 **Servicios**: `svc-vivienda`
 **Specs relacionadas**: `spec-checklist-tecnico-dgv.md` (origen de los datos: hitos de obra)
 
 ## Changelog
 
+- **1.1.2** (2026-12-14): consecuencia de `spec-checklist-tecnico-dgv.md` v1.9.0. El reparto de
+  los hitos pasa a depender del programa. Córdoba Hogar es 50/25/20/5, para todos los convenios;
+  CC y ML siguen en 50/25/25/0. La función ahora es `catalog.monto_hito(programa, tipo, monto)`.
+  Las filas de CH que ya están en la planilla (anticipo pagado) recalculan en la próxima corrida
+  horaria el "Monto restante" (H) y los montos de 70% y 100% (que de todos modos solo se
+  escriben si están pagados). Al 2026-12-14 ningún CH tenía pagado el 40, el 70 ni el 100%.
 - **1.1.1** (2026-11-20): corrección. Entre el 2026-11-18 y el 20 fallaron 14 de 72 corridas
   horarias, todas en horario laboral, con `[Errno 32] Broken pipe` / `SSL: UNEXPECTED_EOF`, y el
   aviso mandaba a revisar el compartido, que estaba bien. Causa: el cliente de escritura se
@@ -45,9 +51,9 @@ El Checklist Técnico DGV (`app/checklist_tecnico/`, ver `spec-checklist-tecnico
   fecha de pago la carga el área económica con
   `PATCH /checklist-tecnico/{programa}/{entidad_id}/hitos/{tipo}`. Un hito está **pagado** cuando
   `fecha_acreditado` no es nula.
-- El monto **no se guarda**. Se calcula con `catalog.monto_hito(tipo, entidad.monto)`:
-  anticipo 50%, 40% → 25%, 70% → 25%, 100% → 0 (saldo). Es el mismo reparto que el Excel de la
-  DGV.
+- El monto **no se guarda**. Se calcula con `catalog.monto_hito(programa, tipo, entidad.monto)`:
+  anticipo 50%, 40% → 25%, 70% → 25%, 100% → 0 (saldo) en CC y ML; en **Córdoba Hogar**,
+  70% → 20% y 100% → 5% (v1.1.2). Es el mismo reparto que usa el Checklist Técnico.
 - La entidad es `viv_cordon_cuneta` / `viv_cordoba_hogar` / `viv_ml_proyectos`, según
   `viv_checklist_tecnico.programa`. Localidad y departamento salen del padrón oficial
   `viv_geo_localidades` a través de `localidad_id` (ADR-026). Si la entidad no tiene vínculo,
@@ -73,9 +79,9 @@ fila 2.
 | I | Avance físico 40% — fecha pago | `fecha_acreditado` del hito `40` |
 | J | Avance físico 40% — monto | 25% del convenio, solo si está pagado |
 | K | Avance físico 70% — fecha pago | hito `70` |
-| L | Avance físico 70% — monto | 25% del convenio, solo si está pagado |
+| L | Avance físico 70% — monto | 25% del convenio (20% en CH), solo si está pagado |
 | M | Avance físico 100% — fecha pago | hito `100` |
-| N | Avance físico 100% — monto | 0 (saldo), solo si está pagado |
+| N | Avance físico 100% — monto | 0 (saldo; 5% del convenio en CH), solo si está pagado |
 | O | Monto convenio | `entidad.monto` |
 | P | Id sistema | `CC-<id>` · `CH-<id>` · `ML-<id> · <nombre del proyecto>` |
 | Q | Detalle | Cantidades físicas: CC `1.200 m de cordón cuneta · 3.500 m² de adoquinado`; CH `80 viviendas`; ML `20 lotes · 1,5 ha`. Vacía si la obra no tiene cantidades cargadas. |

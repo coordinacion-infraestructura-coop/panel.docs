@@ -1,12 +1,32 @@
 # Spec: Checklist Técnico DGV — panel editable por localidad y programa
 
 **Estado**: implemented
-**Versión**: 1.8.0
+**Versión**: 1.9.0
 **Servicio**: `svc-vivienda` (módulo nuevo `checklist_tecnico`, sin servicio nuevo)
 **Responsable de spec**: Pedro Bonafe (revisado sección por sección con el usuario, 2026-08-26)
 **Última actualización**: 2026-12-14
 
 ### Changelog
+- **1.9.0 (2026-12-14, aprobado por el usuario)** — Respuestas del área técnica a los pendientes
+  de la v1.8.0. Sin migración ni gateway.
+  1. **Córdoba Hogar 50 / 25 / 20 / 5** (§5.5): el reparto de hitos depende del programa. Para CH,
+     el 70% pasa de 25% a 20% y el 100% de 0% a 5% del convenio. El área confirmó que vale para
+     **todos los convenios, nuevos y viejos**, así que se recalcula sobre todos (los montos no se
+     guardan). CC y ML no cambian. Al 2026-12-14 ningún expediente de CH tenía pagado el 40, el 70
+     ni el 100%, así que no cambia ningún pago registrado. También se aplica a la exportación a
+     Gobierno Abierto (`spec-export-gobierno-abierto-vivienda.md` v1.1.2).
+  2. **Mediciones solo de 0, 40, 70 o 100%** (§5.6). Revierte la decisión 1 de la v1.6.0, que
+     aceptaba cualquier valor de 0 a 100, porque solo se certifica en esos porcentajes. El 0% se
+     mantiene, a pedido del área: registra la obra iniciada sin avance y entra en el promedio de
+     avance de las obras. El backend devuelve 422 con cualquier otro valor y el frontend muestra un
+     selector en vez de un campo libre. Las mediciones ya cargadas no se tocan; en producción ya
+     eran todas de 0, 40, 70 o 100.
+  3. **Filtro "Obra"**: el área pidió que se pueda seguir filtrando todas las obras en ejecución
+     juntas, y eso ya está cubierto por la opción "En ejecución (todas)" de la v1.8.0.
+  4. **Constataciones de avance de obra**: con las respuestas del área se escribió
+     `spec-vivienda-constataciones-obra.md` (draft). La fecha en que se hizo la visita es la de la
+     medición, que ya se muestra en la tarjeta de cada hito ("Medido dd/mm"); no hace falta un
+     campo aparte.
 - **1.8.0 (2026-12-14, aprobado por el usuario)** — Pedidos del área técnica
   (`docs/context/areas/secretaria_Vivienda/Observaciones y pedidos para la App GestorCoop 20261210.pdf`,
   fechado 4/12/2026). Esta versión incluye solo los dos pedidos de bajo impacto que no necesitan
@@ -400,6 +420,9 @@ deleted_at        TIMESTAMPTZ NULL      -- soft delete: corregir una carga erró
 ```
 Misma forma que la bitácora de obra (§5.3-bis). Botón **"Agregar"** explícito (es una bitácora,
 igual que "Observaciones de obra" — no autosave). Reglas:
+- **v1.9.0:** `porcentaje` solo puede ser **0, 40, 70 o 100** (`422` con otro valor;
+  `catalog.MEDICION_PORCENTAJES`). Solo se certifica en esos porcentajes; el 0% registra la obra
+  iniciada sin avance. Las mediciones anteriores con otros valores se conservan tal cual.
 - `fecha_medicion` no puede ser futura (`422`). No se exige que el % sea creciente: si una carga
   baja respecto de la anterior la UI avisa ("menor que la medición del dd/mm") pero se acepta
   (una re-medición puede corregir un valor sobreestimado).
@@ -425,7 +448,9 @@ fecha_acreditado   DATE NULL
 UNIQUE (checklist_id, tipo)
 ```
 Fórmula de montos: Anticipo = 50% del convenio, Avance 40% = 25%, Avance 70% = 25%,
-Avance 100% = saldo (0% fijo). Confirmada sobre la planilla para CC y CH (`=$J*0.5` etc. y
+Avance 100% = saldo (0% fijo). **v1.9.0: Córdoba Hogar es 50 / 25 / 20 / 5** (70% = 20%,
+100% = 5%) para todos sus convenios; CC y ML siguen en 50 / 25 / 25 / 0. La tabla vive en
+`catalog.HITOS_PORCENTAJE[programa]`. Confirmada sobre la planilla para CC y CH (`=$J*0.5` etc. y
 `=$AV*0.5` etc.); para ML se asume la misma proporción (sin columnas de obra en el Excel).
 Se recalcula en cada `GET` a partir del `monto` de la entidad del programa
 (`viv_cordon_cuneta` / `viv_cordoba_hogar` / `viv_ml_proyectos`) — no se persiste un valor
