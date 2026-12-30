@@ -1,12 +1,45 @@
 # Spec: Checklist Técnico DGV — panel editable por localidad y programa
 
 **Estado**: implemented
-**Versión**: 1.9.0
+**Versión**: 1.10.0
 **Servicio**: `svc-vivienda` (módulo nuevo `checklist_tecnico`, sin servicio nuevo)
 **Responsable de spec**: Pedro Bonafe (revisado sección por sección con el usuario, 2026-08-26)
-**Última actualización**: 2026-12-14
+**Última actualización**: 2026-12-30
 
 ### Changelog
+- **1.10.0 (2026-12-30, aprobado por el usuario)** — Consultas del área técnica del 16/12/2026
+  (caso Morteros: lo marcaron "Completo" por error y después "SIN AUTORIZACION Min.Gob"; el
+  caminito mostraba las dos cosas a la vez). **Solo frontend**: sin migración, sin endpoint nuevo,
+  sin gateway.
+  1. **Un estado de excepción anula el caminito** (§5.1-bis). Regla del área: "los estados que no
+     están en el caminito anulan el caminito; están para eso". Si el estado actual tiene
+     `en_ruta=false`, el estado se muestra en rojo y **todos** los pasos del camino en gris, sin ✓,
+     aunque el expediente haya pasado antes por ellos. Si el estado actual está en el camino, los
+     pasos anteriores llevan ✓ por posición, como antes: cuando autorizan un expediente "empieza
+     todo de cero". Los estados de excepción que no son el actual se ven siempre neutros (el área
+     dijo que no hace falta mostrar el antecedente). **El stepper deja de usar
+     `estados_visitados`**; el historial se sigue escribiendo y el campo se sigue devolviendo,
+     pero no se dibuja. Revierte la parte de frontend del punto 3 de la v1.4.0.
+  2. **Morteros**: el pago del adelanto se registra en el hito "Anticipo financiero" (§5.5), no
+     avanzando el estado del expediente. Con el punto 1 no hace falta corregir datos.
+  3. **Deshabilitar en lugar de eliminar** (§5.1, §5.4-bis). El área pidió poder eliminar estados
+     del expediente y de la documentación. Se resuelve con el flag `activo` que ya existía (sin
+     borrado lógico nuevo): el caminito ahora **también oculta los estados deshabilitados**, salvo
+     el estado actual de ese expediente (antes solo los ocultaba el selector, y por eso parecía que
+     deshabilitar no hacía nada). En la pantalla de catálogos el tilde "Activo" pasa a ser un botón
+     "Deshabilitar / Habilitar", y los deshabilitados se ven en gris al final de la lista. Por
+     coherencia, el aporte del Técnico al "% de avance" de los paneles CC / CH / ML
+     (`estadoTecnico.tsx`) tampoco cuenta los estados deshabilitados como pasos. En la pestaña
+     Checklist Técnico de Cordón Cuneta se saca el chip ámbar de "excepción transitada" (mostraba
+     "Sin autorización" al lado de "En curso") y el estado actual de excepción se ve en rojo.
+  4. **Reordenar estados** (§5.1, §5.4-bis): flechas ↑↓ en la pantalla de catálogos, para los
+     estados del expediente y los de la documentación. Usan el `PATCH` que ya aceptaba `orden`
+     (intercambian el `orden` de dos filas). El orden define el paso del caminito. En la
+     documentación, el estado habilitado de menor orden es el que reciben los ítems nuevos.
+  5. **Pendiente de respuesta del área**: listados por estado con fecha y contenido de la última
+     observación. El Excel de los paneles ya filtra por estado, pero su columna "Última obs." es el
+     campo viejo `doc_exp`. Falta saber si quieren la última "Observación de obra" del checklist o
+     la última comunicación del panel.
 - **1.9.0 (2026-12-14, aprobado por el usuario)** — Respuestas del área técnica a los pendientes
   de la v1.8.0. Sin migración ni gateway.
   1. **Córdoba Hogar 50 / 25 / 20 / 5** (§5.5): el reparto de hitos depende del programa. Para CH,
@@ -320,6 +353,9 @@ created_by           VARCHAR(200) NULL
 Se escribe solo cuando **cambia** el estado del expediente (no en cada PATCH). Permite saber si
 un expediente transitó un estado de excepción. `GET .../{programa}/{entidad_id}` agrega
 `estados_visitados: int[]` (ids distintos, más el actual). Backfill inicial desde `viv_audit_log`.
+**Desde la v1.10.0 el stepper no usa `estados_visitados`**: un estado actual de excepción anula
+todo el camino, y un estado actual en el camino marca ✓ por posición. Los estados con
+`activo=false` no se dibujan, salvo que sean el estado actual.
 
 ### 5.2 `viv_checklist_reparticion` — catálogo administrable
 ```
@@ -683,3 +719,10 @@ Frontend (`Layout.tsx`): `SECRETARIA_NAV['vivienda']` deja de ser un array fijo 
   detalle los muestran con la regla Pagado / Medido / Pendiente. Sin consultas N+1 (un test
   cuenta las queries del listado).
 - [ ] **(v1.6.0)** Gateway con los 2 paths nuevos + `options:` desplegado en config nueva.
+- [ ] **(v1.10.0)** Con estado actual de excepción: estado en rojo y todo el camino en gris, sin ✓
+  (Morteros). Con estado actual en el camino: ✓ solo en los pasos anteriores, aunque el
+  historial tenga otros. Un estado deshabilitado no aparece en el caminito, salvo que sea el
+  actual.
+- [ ] **(v1.10.0)** Catálogos de estado del expediente y de documentación: ↑↓ cambia el orden (y
+  el caminito lo refleja); "Deshabilitar / Habilitar" funciona y los deshabilitados se ven al
+  final, en gris.
