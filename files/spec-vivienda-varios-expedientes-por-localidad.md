@@ -1,12 +1,13 @@
 # Spec: Vivienda — varios expedientes por localidad (CC, CH, ML)
 
-**Estado**: approved
-**Versión**: 1.0.1
+**Estado**: implemented
+**Versión**: 1.0.2
 **Servicio**: `svc-vivienda` (`cordon_cuneta`, `cordoba_hogar`, `mi_lugar`, `informes`, `informe_localidades`, `geo`, `resumen_territorial`, `programas/tablero`, `tablero_analitico`) + frontend `vivienda` y `resumen-territorial`
 **Responsable de spec**: Pedro Bonafe
 **Última actualización**: 2026-12-30
 
 ### Changelog
+- **1.0.2 (2026-12-30)**: implemented. Migración `0049` aplicada en producción (0048 → 0049, índices verificados); `svc-vivienda` `0b619c2` desplegado por CI (revisión `svc-vivienda-00247-mwr`); frontend `2e43bc2` en Firebase Hosting (incluye también el checklist v1.10.0 que estaba en `main`). Falta la verificación visual.
 - **1.0.1 (2026-12-30)**: precisiones que surgieron al implementar (rama `feat/varios-expedientes`,
   backend y frontend), sin cambiar ninguna decisión:
   - **D1 solo en CC y CH.** En Mi Lugar, varios loteos sin expediente en la misma localidad ya eran
