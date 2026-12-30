@@ -1,12 +1,31 @@
 # Spec: Vivienda — varios expedientes por localidad (CC, CH, ML)
 
 **Estado**: approved
-**Versión**: 1.0.0
+**Versión**: 1.0.1
 **Servicio**: `svc-vivienda` (`cordon_cuneta`, `cordoba_hogar`, `mi_lugar`, `informes`, `informe_localidades`, `geo`, `resumen_territorial`, `programas/tablero`, `tablero_analitico`) + frontend `vivienda` y `resumen-territorial`
 **Responsable de spec**: Pedro Bonafe
 **Última actualización**: 2026-12-30
 
 ### Changelog
+- **1.0.1 (2026-12-30)**: precisiones que surgieron al implementar (rama `feat/varios-expedientes`,
+  backend y frontend), sin cambiar ninguna decisión:
+  - **D1 solo en CC y CH.** En Mi Lugar, varios loteos sin expediente en la misma localidad ya eran
+    el uso normal (en producción, 33 de 49 proyectos activos no tienen número), así que ahí solo se
+    bloquea el número repetido.
+  - **En un PATCH, D1 se valida solo si cambian el expediente, la localidad o el departamento.** Así
+    un dato heredado no bloquea la edición de otros campos. El número repetido se revisa antes de
+    aplicar los cambios, para que el índice único no salte primero como un 500.
+  - La consulta de solo lectura a producción de §4.1 no encontró expedientes repetidos. Activos: CC
+    119 (11 sin número), CH 303 (83 sin número), ML 49 (33 sin número).
+  - La Ficha de Localidad (`fichaMunicipio.ts`) tomaba **una sola** fila de CC y una de CH con
+    `.find`. Ahora son listas, como ya era Mi Lugar, en pantalla, PDF y Excel.
+  - El selector del Checklist Técnico ya agrupaba varios expedientes por localidad (venía de Mi
+    Lugar). En CC/CH, el botón ahora muestra "Expte. X" en lugar del nombre repetido, y
+    `EntidadListItem` suma el campo `expediente`.
+  - Planificación (ADR-036) ya suma varias filas por localidad (`_agregar`, §14.3): no necesita
+    cambios.
+  - En los tres paneles, el mensaje de error de la edición ahora muestra el texto del backend. Antes,
+    cualquier 409 aparecía como "Este registro está en uso y no puede eliminarse."
 - **1.0.0 (2026-12-30)**: aprobada por el usuario, con las cuatro propuestas de §8 (D1 a D4) tal como están.
 - **0.1.0 (2026-12-30)**: versión inicial, a pedido del área de Vivienda. Ya están decididos el modelo
   (§2) y la regla de duplicados (§3). Quedan abiertas las decisiones de §8.
